@@ -39,9 +39,9 @@ except:
     
 try:
     from llama_cpp.llama_chat_format import Gemma4ChatHandler
-    chat_handlers += ["Gemma4"]
+    chat_handlers += ["Gemma4", "Gemma4-Thinking", "Gemma4-NoThinking"]
 except:
-    Gemma3ChatHandler = None
+    Gemma4ChatHandler = None
 
 try:
     from llama_cpp.llama_chat_format import Qwen25VLChatHandler
@@ -80,6 +80,30 @@ try:
     chat_handlers += ["Granite-Docling"]
 except:
     GraniteDoclingChatHandler = None
+
+
+
+def _build_gemma4_no_thinking_handler():
+    if Gemma4ChatHandler is None:
+        return None
+
+    class Gemma4NoThinkingChatHandler(Gemma4ChatHandler):
+        """Gemma 4 multimodal handler that keeps mmproj support without thought-channel priming."""
+
+        CHAT_FORMAT = Gemma4ChatHandler.CHAT_FORMAT.replace(
+            '    {%- if not enable_thinking | default(false) -%}\n'
+            "        {{- '<|channel>thought\\n<channel|>' -}}\n"
+            '    {%- endif -%}\n',
+            ''
+        )
+
+        def __init__(self, **kwargs):
+            super().__init__(enable_thinking=False, **kwargs)
+
+    return Gemma4NoThinkingChatHandler
+
+
+Gemma4NoThinkingChatHandler = _build_gemma4_no_thinking_handler()
 
 class AnyType(str):
     def __ne__(self, __value: object) -> bool:
@@ -151,8 +175,10 @@ class LLAMA_CPP_STORAGE:
                     return MiniCPMv26ChatHandler
                 case "Gemma3":
                     return Gemma3ChatHandler
-                case "Gemma4":
+                case "Gemma4"|"Gemma4-Thinking":
                     return Gemma4ChatHandler
+                case "Gemma4-NoThinking":
+                    return Gemma4NoThinkingChatHandler
                 case "GLM-4.6V"|"GLM-4.6V-Thinking":
                     return GLM46VChatHandler
                 case "GLM-4.1V-Thinking":
@@ -206,6 +232,8 @@ class LLAMA_CPP_STORAGE:
                 kwargs["image_min_tokens"] = image_min_tokens
             elif chat_handler in ["MiniCPM-v4.5", "GLM-4.6V", "Qwen3.5"]:
                 kwargs["enable_thinking"] = think_mode
+            elif chat_handler in ["Gemma4", "Gemma4-Thinking"]:
+                kwargs["enable_thinking"] = True
 
             if _MTMD:
                 kwargs["image_max_tokens"] = image_max_tokens
