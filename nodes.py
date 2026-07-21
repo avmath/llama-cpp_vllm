@@ -39,9 +39,9 @@ except:
     
 try:
     from llama_cpp.llama_chat_format import Gemma4ChatHandler
-    chat_handlers += ["Gemma4", "Gemma4-Thinking"]
+    chat_handlers += ["Gemma4"]
 except:
-    Gemma4ChatHandler = None
+    Gemma3ChatHandler = None
 
 try:
     from llama_cpp.llama_chat_format import Qwen25VLChatHandler
@@ -80,13 +80,6 @@ try:
     chat_handlers += ["Granite-Docling"]
 except:
     GraniteDoclingChatHandler = None
-
-THINKING_CHAT_HANDLERS = {
-    "MiniCPM-v4.5", "MiniCPM-v4.5-Thinking",
-    "GLM-4.6V", "GLM-4.6V-Thinking",
-    "Qwen3.5", "Qwen3.5-Thinking",
-    "Gemma4", "Gemma4-Thinking",
-}
 
 class AnyType(str):
     def __ne__(self, __value: object) -> bool:
@@ -158,7 +151,7 @@ class LLAMA_CPP_STORAGE:
                     return MiniCPMv26ChatHandler
                 case "Gemma3":
                     return Gemma3ChatHandler
-                case "Gemma4"|"Gemma4-Thinking":
+                case "Gemma4":
                     return Gemma4ChatHandler
                 case "GLM-4.6V"|"GLM-4.6V-Thinking":
                     return GLM46VChatHandler
@@ -211,7 +204,7 @@ class LLAMA_CPP_STORAGE:
                 kwargs["force_reasoning"] = think_mode
                 kwargs["image_max_tokens"] = image_max_tokens
                 kwargs["image_min_tokens"] = image_min_tokens
-            elif chat_handler in THINKING_CHAT_HANDLERS:
+            elif chat_handler in ["MiniCPM-v4.5", "GLM-4.6V", "Qwen3.5"]:
                 kwargs["enable_thinking"] = think_mode
 
             if _MTMD:
@@ -227,10 +220,7 @@ class LLAMA_CPP_STORAGE:
             if vram_limit != -1:
                 n_gpu_layers = max(1, int(vram_limit / gguf_layer_size))
             if handler is not None:
-                kwargs = {"verbose": False}
-                if chat_handler in THINKING_CHAT_HANDLERS:
-                    kwargs["enable_thinking"] = "Thinking" in chat_handler
-                cls.chat_handler = handler(**kwargs)
+                cls.chat_handler = handler(verbose=False)
             else:
                 cls.chat_handler = None
         
